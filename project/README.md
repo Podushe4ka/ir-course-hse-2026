@@ -1,5 +1,51 @@
 # Финальный проект. Поисковая система на VK MARCO
 
+**Ник на Kaggle** — Даниил Б (Podushe4ka).
+
+Финальная модель — CatBoost с функцией потерь YetiRank. Для каждой пары «запрос — документ» она использует 16 текстовых признаков и один скор BGE. Скрипт обучает CatBoost на всех размеченных запросах и записывает прогнозы в формате `ObjectId,Score`.
+
+## Как получить сабмишн
+
+Скачайте архив со вкладки Data [финального соревнования](https://www.kaggle.com/t/cc1cd78712d742e6873be32536efa54e) и распакуйте его в `project/data/`. В этой папке должны лежать `vkmarco-docs.tsv`, два файла запросов (`vkmarco-doctrain-queries.tsv` и `vkmarco-doceval-queries.tsv`), `vkmarco-doctrain-qrels.tsv`, `objects.csv` и `sample_submission.csv`.
+
+Из корня репозитория выполните:
+
+```bash
+cd project
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python solution.py --submission_file=submission.csv data
+```
+
+Результат появится в `project/submission.csv`. При первом запуске Transformers скачает токенизатор и открытые веса с Hugging Face. [BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3)
+
+## Как повторить эксперименты
+
+В той же папке `project/` и активированном окружении запустите:
+
+```bash
+python -m pip install -r requirements-experiments.txt
+VK_MARCO_DATA="$PWD/data" jupyter lab model_comparison_student.ipynb
+```
+
+Выберите ядро созданного окружения и выполните все ячейки сверху вниз. Ноутбук сравнит BM25F, YetiRank и YetiRank с BGE на одних и тех же пяти фолдах по запросам. Итоговая метрика — средний nDCG@10 по запросам.
+
+## Время и память
+
+Замеры на AMD EPYC-Milan и NVIDIA H100 80 ГБ:
+
+| Запуск | Время по часам | Пиковая RAM (RSS) | Пиковая VRAM тензоров PyTorch |
+|---|---:|---:|---:|
+| Ноутбук целиком, включая 5 фолдов и финальный прогноз | 1 час | 5 624,73 МиБ | 2 652,22 МиБ |
+| `solution.py`, обучение и запись сабмишна | 31 мин 23,11 с | 5 315,57 МиБ | ~2 000 МиБ |
+
+Замер через `/usr/bin/time -v python solution.py --submission_file=submission_test.csv data` дал 5 443 144 КиБ пикового RSS. Скрипт завершился с кодом 0 и записал 63 546 строк.
+
+Корпус занимает около 16,8 ГБ на диске и читается построчно. Текстовые признаки и CatBoost считаются на CPU. При наличии CUDA модель BGE использует GPU и обрабатывает по 8 пар в FP16 с длиной входа до 256 токенов. Запуск на CPU также поддерживается.
+
+## Условие задания
+
 **Максимум:** 50 баллов
 **Защита:** 9 декабря 2026
 **Дедлайн решения на Kaggle:** 6 декабря 2026, 23:59 МСК
